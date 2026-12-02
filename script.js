@@ -1,28 +1,25 @@
 const display = document.querySelector("#display");
 const keypad = document.querySelector(".keypad");
 
-// Calculator variables
 let firstOperand = null;
-let secondOperand = null;
 let currentOperator = null;
 let waitingForSecondOperand = false;
 let justEvaluated = false;
 let hasError = false;
-
 let displayValue = "0";
 
-// Update calculator display
 function updateDisplay() {
     display.textContent = displayValue;
 
-    if (displayValue.length > 10) {
-        display.style.fontSize = "1.7rem";
+    if (displayValue.length > 14) {
+        display.style.fontSize = "1.4rem";
+    } else if (displayValue.length > 10) {
+        display.style.fontSize = "1.8rem";
     } else {
         display.style.fontSize = "2.5rem";
     }
 }
 
-// Basic math functions
 function add(a, b) {
     return a + b;
 }
@@ -36,46 +33,43 @@ function multiply(a, b) {
 }
 
 function divide(a, b) {
-    if (b === 0) {
-        return null;
-    }
-
+    if (b === 0) return null;
     return a / b;
 }
 
-// Perform the selected operation
 function operate(operator, a, b) {
     switch (operator) {
         case "+":
             return add(a, b);
-
         case "-":
             return subtract(a, b);
-
         case "*":
             return multiply(a, b);
-
         case "/":
             return divide(a, b);
-
         default:
             return null;
     }
 }
 
-// Format calculation results
 function formatResult(number) {
-    if (Object.is(number, -0)) {
-        return "0";
-    }
-
+    if (Object.is(number, -0)) return "0";
     return String(Number(number.toPrecision(12)));
 }
 
-// Reset calculator
+function operatorSymbol(operator) {
+    const symbols = {
+        "+": "+",
+        "-": "−",
+        "*": "×",
+        "/": "÷"
+    };
+
+    return symbols[operator];
+}
+
 function clearCalculator() {
     firstOperand = null;
-    secondOperand = null;
     currentOperator = null;
     waitingForSecondOperand = false;
     justEvaluated = false;
@@ -85,12 +79,9 @@ function clearCalculator() {
     updateDisplay();
 }
 
-// Handle errors
 function showError(message) {
     displayValue = message;
-
     firstOperand = null;
-    secondOperand = null;
     currentOperator = null;
     waitingForSecondOperand = false;
     justEvaluated = true;
@@ -99,7 +90,11 @@ function showError(message) {
     updateDisplay();
 }
 
-// Input numbers
+function getCurrentNumber() {
+    const parts = displayValue.split(" ");
+    return parts[parts.length - 1];
+}
+
 function inputNumber(number) {
     if (hasError) {
         clearCalculator();
@@ -107,27 +102,40 @@ function inputNumber(number) {
 
     if (justEvaluated) {
         displayValue = number;
+        firstOperand = null;
+        currentOperator = null;
         justEvaluated = false;
+
         updateDisplay();
         return;
     }
 
     if (waitingForSecondOperand) {
-        displayValue = number;
+        displayValue = `${formatResult(firstOperand)} ${operatorSymbol(currentOperator)} ${number}`;
         waitingForSecondOperand = false;
-    } else {
-        if (displayValue.replace("-", "").replace(".", "").length >= 12) {
-            return;
-        }
 
-        displayValue =
-            displayValue === "0" ? number : displayValue + number;
+        updateDisplay();
+        return;
     }
+
+    const currentNumber = getCurrentNumber();
+
+    if (currentNumber.replace("-", "").replace(".", "").length >= 12) {
+        return;
+    }
+
+    const newNumber = currentNumber === "0"
+        ? number
+        : currentNumber + number;
+
+    const parts = displayValue.split(" ");
+    parts[parts.length - 1] = newNumber;
+
+    displayValue = parts.join(" ");
 
     updateDisplay();
 }
 
-// Input decimal point
 function inputDecimal() {
     if (hasError) {
         clearCalculator();
@@ -135,22 +143,34 @@ function inputDecimal() {
 
     if (justEvaluated) {
         displayValue = "0.";
+        firstOperand = null;
+        currentOperator = null;
         justEvaluated = false;
+
         updateDisplay();
         return;
     }
 
     if (waitingForSecondOperand) {
-        displayValue = "0.";
+        displayValue = `${formatResult(firstOperand)} ${operatorSymbol(currentOperator)} 0.`;
         waitingForSecondOperand = false;
-    } else if (!displayValue.includes(".")) {
-        displayValue += ".";
+
+        updateDisplay();
+        return;
+    }
+
+    const currentNumber = getCurrentNumber();
+
+    if (!currentNumber.includes(".")) {
+        const parts = displayValue.split(" ");
+        parts[parts.length - 1] += ".";
+
+        displayValue = parts.join(" ");
     }
 
     updateDisplay();
 }
 
-// Calculate the current operation
 function calculate() {
     if (
         currentOperator === null ||
@@ -160,7 +180,7 @@ function calculate() {
         return;
     }
 
-    secondOperand = Number(displayValue);
+    const secondOperand = Number(getCurrentNumber());
 
     const result = operate(
         currentOperator,
@@ -181,7 +201,6 @@ function calculate() {
     displayValue = formatResult(result);
 
     firstOperand = null;
-    secondOperand = null;
     currentOperator = null;
     waitingForSecondOperand = false;
     justEvaluated = true;
@@ -189,16 +208,13 @@ function calculate() {
     updateDisplay();
 }
 
-// Handle operators
 function inputOperator(nextOperator) {
-    if (hasError) {
-        return;
-    }
+    if (hasError) return;
 
-    const inputValue = Number(displayValue);
+    const inputValue = Number(getCurrentNumber());
 
     if (currentOperator !== null && !waitingForSecondOperand) {
-        secondOperand = inputValue;
+        const secondOperand = inputValue;
 
         const result = operate(
             currentOperator,
@@ -216,20 +232,20 @@ function inputOperator(nextOperator) {
             return;
         }
 
-        displayValue = formatResult(result);
         firstOperand = result;
-
-        updateDisplay();
-    } else {
+    } else if (firstOperand === null || justEvaluated) {
         firstOperand = inputValue;
     }
 
     currentOperator = nextOperator;
     waitingForSecondOperand = true;
     justEvaluated = false;
+
+    displayValue = `${formatResult(firstOperand)} ${operatorSymbol(nextOperator)}`;
+
+    updateDisplay();
 }
 
-// Backspace
 function backspace() {
     if (hasError || justEvaluated) {
         clearCalculator();
@@ -240,23 +256,28 @@ function backspace() {
         return;
     }
 
-    if (displayValue.length === 1 ||
-        (displayValue.length === 2 && displayValue.startsWith("-"))) {
-        displayValue = "0";
+    const parts = displayValue.split(" ");
+    let currentNumber = parts[parts.length - 1];
+
+    if (
+        currentNumber.length <= 1 ||
+        (currentNumber.length === 2 && currentNumber.startsWith("-"))
+    ) {
+        currentNumber = "0";
     } else {
-        displayValue = displayValue.slice(0, -1);
+        currentNumber = currentNumber.slice(0, -1);
     }
+
+    parts[parts.length - 1] = currentNumber;
+    displayValue = parts.join(" ");
 
     updateDisplay();
 }
 
-// Handle button clicks
 keypad.addEventListener("click", (event) => {
     const button = event.target.closest("button");
 
-    if (!button) {
-        return;
-    }
+    if (!button) return;
 
     if (button.dataset.number !== undefined) {
         inputNumber(button.dataset.number);
@@ -283,7 +304,6 @@ keypad.addEventListener("click", (event) => {
     }
 });
 
-// Keyboard support
 document.addEventListener("keydown", (event) => {
     const key = event.key;
 
@@ -313,5 +333,4 @@ document.addEventListener("keydown", (event) => {
     }
 });
 
-// Initial display
 updateDisplay();
